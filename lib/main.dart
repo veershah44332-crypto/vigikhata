@@ -2,6 +2,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import 'core/database/app_database.dart';
 import 'screens/payments/receive_payment_screen.dart';
 import 'screens/customers/customers_screen.dart';
 import 'screens/products/products_screen.dart';
@@ -238,9 +240,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       },
                     ),
                   ),
-
                   const SizedBox(height: 35),
-
                   Container(
                     height: 105,
                     width: 105,
@@ -254,9 +254,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       size: 58,
                     ),
                   ),
-
                   const SizedBox(height: 20),
-
                   Text(
                     'سبزی کھاتہ',
                     style: TextStyle(
@@ -265,7 +263,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       color: Colors.green.shade800,
                     ),
                   ),
-
                   const Text(
                     'SABZI KHATA',
                     style: TextStyle(
@@ -274,9 +271,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-
                   const SizedBox(height: 12),
-
                   Text(
                     urdu
                         ? 'آپ کے کاروبار کا مکمل حساب'
@@ -286,9 +281,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       fontSize: 15,
                     ),
                   ),
-
                   const SizedBox(height: 40),
-
                   Card(
                     elevation: 1,
                     color: Colors.white,
@@ -307,9 +300,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             size: 42,
                             color: Colors.green.shade700,
                           ),
-
                           const SizedBox(height: 15),
-
                           Text(
                             isSetup
                                 ? (urdu ? 'نیا PIN بنائیں' : 'Create Your PIN')
@@ -320,9 +311,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-
                           const SizedBox(height: 8),
-
                           Text(
                             isSetup
                                 ? (urdu
@@ -334,9 +323,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             textAlign: TextAlign.center,
                             style: const TextStyle(color: Colors.grey),
                           ),
-
                           const SizedBox(height: 25),
-
                           TextField(
                             controller: pinController,
                             keyboardType: TextInputType.number,
@@ -371,10 +358,8 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ),
                           ),
-
                           if (isSetup) ...[
                             const SizedBox(height: 15),
-
                             TextField(
                               controller: confirmController,
                               keyboardType: TextInputType.number,
@@ -400,9 +385,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ),
                           ],
-
                           const SizedBox(height: 20),
-
                           SizedBox(
                             height: 54,
                             child: FilledButton.icon(
@@ -422,9 +405,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                   ),
-
                   const SizedBox(height: 25),
-
                   const Text(
                     'OFFLINE • PRIVATE • SECURE',
                     style: TextStyle(
@@ -462,10 +443,54 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   late bool urdu;
 
+  double totalOutstanding = 0;
+  bool isBalanceLoading = true;
+  bool hasBalanceError = false;
+
   @override
   void initState() {
     super.initState();
     urdu = widget.isUrdu;
+    loadTotalOutstanding();
+  }
+
+  // Database سے تمام گاہکوں کا بقایا حاصل کریں
+  Future<void> loadTotalOutstanding() async {
+    if (mounted) {
+      setState(() {
+        isBalanceLoading = true;
+        hasBalanceError = false;
+      });
+    }
+
+    try {
+      final balances =
+          await AppDatabase.instance.getCustomerBalances();
+
+      double total = 0;
+
+      for (final customer in balances) {
+        total +=
+            (customer['outstandingBalance'] as num).toDouble();
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        totalOutstanding = total;
+        isBalanceLoading = false;
+        hasBalanceError = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isBalanceLoading = false;
+        hasBalanceError = true;
+      });
+
+      debugPrint('Dashboard balance error: $e');
+    }
   }
 
   void changeLanguage(bool value) {
@@ -476,42 +501,43 @@ class _DashboardScreenState extends State<DashboardScreen> {
     widget.onLanguageChanged(value);
   }
 
-  void openMenu(int index) {
+  // Screen کھلنے کے بعد واپس آنے پر بقایا دوبارہ لوڈ ہوگا
+  Future<void> openMenu(int index) async {
     if (index == 0) {
-      Navigator.push(
+      await Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) => CustomersScreen(isUrdu: urdu),
         ),
       );
     } else if (index == 1) {
-      Navigator.push(
+      await Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) => ProductsScreen(isUrdu: urdu),
         ),
       );
     } else if (index == 2) {
-      Navigator.push(
+      await Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) => NewBillScreen(isUrdu: urdu),
         ),
       );
-      } else if (index == 3) {
-  Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (_) => ReceivePaymentScreen(isUrdu: urdu),
-    ),
-  );
-  } else if (index == 4) {
-  Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (_) => CustomerLedgerScreen(isUrdu: urdu),
-    ),
-  );
+    } else if (index == 3) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ReceivePaymentScreen(isUrdu: urdu),
+        ),
+      );
+    } else if (index == 4) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => CustomerLedgerScreen(isUrdu: urdu),
+        ),
+      );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -522,7 +548,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ),
       );
+      return;
     }
+
+    if (!mounted) return;
+
+    // واپس Dashboard آنے پر بقایا تازہ کریں
+    await loadTotalOutstanding();
   }
 
   @override
@@ -592,7 +624,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ],
         ),
-
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -605,18 +636,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-
               const SizedBox(height: 5),
-
               Text(
                 urdu
                     ? 'آپ کے کاروبار کا آج کا حساب'
                     : 'Your business overview',
                 style: const TextStyle(color: Colors.grey),
               ),
-
               const SizedBox(height: 20),
 
+              // TOTAL OUTSTANDING CARD
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(22),
@@ -632,27 +661,67 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      urdu ? 'کل بقایا رقم' : 'Total Outstanding',
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 16,
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            urdu ? 'کل بقایا رقم' : 'Total Outstanding',
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: urdu ? 'ریفریش کریں' : 'Refresh',
+                          onPressed: isBalanceLoading
+                              ? null
+                              : loadTotalOutstanding,
+                          icon: const Icon(
+                            Icons.refresh_rounded,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
                     ),
-
                     const SizedBox(height: 8),
 
-                    const Text(
-                      'Rs. 0.00',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
+                    if (isBalanceLoading)
+                      const SizedBox(
+                        height: 38,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: SizedBox(
+                            height: 25,
+                            width: 25,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 3,
+                            ),
+                          ),
+                        ),
+                      )
+                    else if (hasBalanceError)
+                      Text(
+                        urdu
+                            ? 'رقم حاصل نہیں ہو سکی'
+                            : 'Could not load balance',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                        ),
+                      )
+                    else
+                      Text(
+                        'Rs. ${totalOutstanding.toStringAsFixed(2)}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 32,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                    ),
 
                     const SizedBox(height: 8),
-
                     Text(
                       urdu
                           ? 'تمام گاہکوں کا بقایا کھاتہ'
@@ -664,7 +733,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
 
               const SizedBox(height: 25),
-
               Text(
                 urdu ? 'مین مینیو' : 'Main Menu',
                 style: const TextStyle(
@@ -672,9 +740,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-
               const SizedBox(height: 15),
-
               GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
@@ -706,9 +772,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             size: 35,
                             color: item.$3,
                           ),
-
                           const SizedBox(height: 10),
-
                           Text(
                             item.$1,
                             textAlign: TextAlign.center,
