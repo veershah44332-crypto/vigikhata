@@ -1,9 +1,12 @@
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'screens/payments/receive_payment_screen.dart';
 import 'screens/customers/customers_screen.dart';
-
 import 'screens/products/products_screen.dart';
+import 'screens/bills/new_bill_screen.dart';
+import 'screens/ledger/customer_ledger_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,6 +24,12 @@ class SabziKhataApp extends StatefulWidget {
 
 class _SabziKhataAppState extends State<SabziKhataApp> {
   bool isUrdu = true;
+
+  void changeLanguage(bool value) {
+    setState(() {
+      isUrdu = value;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -41,14 +50,14 @@ class _SabziKhataAppState extends State<SabziKhataApp> {
         textDirection: isUrdu ? TextDirection.rtl : TextDirection.ltr,
         child: LoginScreen(
           isUrdu: isUrdu,
-          onLanguageChanged: (value) {
-            setState(() => isUrdu = value);
-          },
+          onLanguageChanged: changeLanguage,
         ),
       ),
     );
   }
 }
+
+// ---------------- LOGIN SCREEN ----------------
 
 class LoginScreen extends StatefulWidget {
   final bool isUrdu;
@@ -71,6 +80,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool isLoading = true;
   bool isSetup = false;
   bool isPinVisible = false;
+  bool isSubmitting = false;
 
   @override
   void initState() {
@@ -79,17 +89,41 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> checkExistingPin() async {
-    final savedPin = await storage.read(key: 'sabzi_pin');
+    try {
+      final savedPin = await storage.read(key: 'sabzi_pin');
 
+      if (!mounted) return;
+
+      setState(() {
+        isSetup = savedPin == null;
+        isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+      });
+
+      showMessage(
+        widget.isUrdu
+            ? 'PIN چیک کرنے میں مسئلہ ہوا'
+            : 'Could not check saved PIN',
+      );
+    }
+  }
+
+  void showMessage(String message) {
     if (!mounted) return;
 
-    setState(() {
-      isSetup = savedPin == null;
-      isLoading = false;
-    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
   }
 
   Future<void> submitPin() async {
+    if (isSubmitting) return;
+
     final pin = pinController.text.trim();
 
     if (pin.length != 6) {
@@ -101,37 +135,50 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    if (isSetup) {
-      if (pin != confirmController.text.trim()) {
-        showMessage(
-          widget.isUrdu ? 'دونوں PIN ایک جیسے نہیں ہیں' : 'PINs do not match',
-        );
-        return;
-      }
+    if (isSetup && pin != confirmController.text.trim()) {
+      showMessage(
+        widget.isUrdu
+            ? 'دونوں PIN ایک جیسے نہیں ہیں'
+            : 'PINs do not match',
+      );
+      return;
+    }
 
-      await storage.write(key: 'sabzi_pin', value: pin);
+    setState(() {
+      isSubmitting = true;
+    });
+
+    try {
+      if (isSetup) {
+        await storage.write(key: 'sabzi_pin', value: pin);
+      } else {
+        final savedPin = await storage.read(key: 'sabzi_pin');
+
+        if (pin != savedPin) {
+          showMessage(
+            widget.isUrdu
+                ? 'غلط PIN، دوبارہ کوشش کریں'
+                : 'Incorrect PIN. Try again.',
+          );
+          return;
+        }
+      }
 
       if (!mounted) return;
-
       openDashboard();
-    } else {
-      final savedPin = await storage.read(key: 'sabzi_pin');
-
-      if (pin == savedPin) {
-        openDashboard();
-      } else {
-        showMessage(
-          widget.isUrdu
-              ? 'غلط PIN، دوبارہ کوشش کریں'
-              : 'Incorrect PIN. Try again.',
-        );
+    } catch (e) {
+      showMessage(
+        widget.isUrdu
+            ? 'PIN محفوظ کرنے میں مسئلہ ہوا'
+            : 'PIN operation failed',
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          isSubmitting = false;
+        });
       }
     }
-  }
-
-  void showMessage(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   void openDashboard() {
@@ -158,7 +205,9 @@ class _LoginScreenState extends State<LoginScreen> {
     final urdu = widget.isUrdu;
 
     if (isLoading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
     }
 
     return Scaffold(
@@ -174,8 +223,14 @@ class _LoginScreenState extends State<LoginScreen> {
                     alignment: Alignment.centerLeft,
                     child: SegmentedButton<bool>(
                       segments: const [
-                        ButtonSegment(value: true, label: Text('اردو')),
-                        ButtonSegment(value: false, label: Text('English')),
+                        ButtonSegment(
+                          value: true,
+                          label: Text('اردو'),
+                        ),
+                        ButtonSegment(
+                          value: false,
+                          label: Text('English'),
+                        ),
                       ],
                       selected: {urdu},
                       onSelectionChanged: (value) {
@@ -226,7 +281,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     urdu
                         ? 'آپ کے کاروبار کا مکمل حساب'
                         : 'Manage your business accounts easily',
-                    style: const TextStyle(color: Colors.grey, fontSize: 15),
+                    style: const TextStyle(
+                      color: Colors.grey,
+                      fontSize: 15,
+                    ),
                   ),
 
                   const SizedBox(height: 40),
@@ -268,11 +326,11 @@ class _LoginScreenState extends State<LoginScreen> {
                           Text(
                             isSetup
                                 ? (urdu
-                                      ? 'پہلی مرتبہ اپنا 6 ہندسوں کا خفیہ کوڈ بنائیں'
-                                      : 'Create your 6-digit secret code')
+                                    ? 'پہلی مرتبہ اپنا 6 ہندسوں کا خفیہ کوڈ بنائیں'
+                                    : 'Create your 6-digit secret code')
                                 : (urdu
-                                      ? 'اپنا خفیہ کوڈ درج کریں'
-                                      : 'Enter your secret PIN'),
+                                    ? 'اپنا خفیہ کوڈ درج کریں'
+                                    : 'Enter your secret PIN'),
                             textAlign: TextAlign.center,
                             style: const TextStyle(color: Colors.grey),
                           ),
@@ -316,6 +374,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                           if (isSetup) ...[
                             const SizedBox(height: 15),
+
                             TextField(
                               controller: confirmController,
                               keyboardType: TextInputType.number,
@@ -347,12 +406,14 @@ class _LoginScreenState extends State<LoginScreen> {
                           SizedBox(
                             height: 54,
                             child: FilledButton.icon(
-                              onPressed: submitPin,
+                              onPressed: isSubmitting ? null : submitPin,
                               icon: const Icon(Icons.arrow_forward),
                               label: Text(
-                                isSetup
-                                    ? (urdu ? 'PIN محفوظ کریں' : 'Save PIN')
-                                    : (urdu ? 'لاگ اِن کریں' : 'Login'),
+                                isSubmitting
+                                    ? (urdu ? 'انتظار کریں...' : 'Please wait...')
+                                    : isSetup
+                                        ? (urdu ? 'PIN محفوظ کریں' : 'Save PIN')
+                                        : (urdu ? 'لاگ اِن کریں' : 'Login'),
                                 style: const TextStyle(fontSize: 17),
                               ),
                             ),
@@ -382,7 +443,9 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-class DashboardScreen extends StatelessWidget {
+// ---------------- DASHBOARD SCREEN ----------------
+
+class DashboardScreen extends StatefulWidget {
   final bool isUrdu;
   final ValueChanged<bool> onLanguageChanged;
 
@@ -393,17 +456,93 @@ class DashboardScreen extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final urdu = isUrdu;
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
 
+class _DashboardScreenState extends State<DashboardScreen> {
+  late bool urdu;
+
+  @override
+  void initState() {
+    super.initState();
+    urdu = widget.isUrdu;
+  }
+
+  void changeLanguage(bool value) {
+    setState(() {
+      urdu = value;
+    });
+
+    widget.onLanguageChanged(value);
+  }
+
+  void openMenu(int index) {
+    if (index == 0) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => CustomersScreen(isUrdu: urdu),
+        ),
+      );
+    } else if (index == 1) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ProductsScreen(isUrdu: urdu),
+        ),
+      );
+    } else if (index == 2) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => NewBillScreen(isUrdu: urdu),
+        ),
+      );
+      } else if (index == 3) {
+  Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => ReceivePaymentScreen(isUrdu: urdu),
+    ),
+  );
+  } else if (index == 4) {
+  Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => CustomerLedgerScreen(isUrdu: urdu),
+    ),
+  );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            urdu
+                ? 'یہ ماڈیول اگلے مرحلے میں بنائیں گے'
+                : 'This module will be developed next',
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final menuItems = [
-      (urdu ? 'گاہک' : 'Customers', Icons.people_alt_rounded, Colors.blue),
+      (
+        urdu ? 'گاہک' : 'Customers',
+        Icons.people_alt_rounded,
+        Colors.blue,
+      ),
       (
         urdu ? 'سبزی اور ریٹ' : 'Products & Rates',
         Icons.inventory_2_rounded,
         Colors.orange,
       ),
-      (urdu ? 'نیا بل' : 'New Bill', Icons.receipt_long_rounded, Colors.green),
+      (
+        urdu ? 'نیا بل' : 'New Bill',
+        Icons.receipt_long_rounded,
+        Colors.green,
+      ),
       (
         urdu ? 'ادائیگی وصول' : 'Receive Payment',
         Icons.payments_rounded,
@@ -414,158 +553,178 @@ class DashboardScreen extends StatelessWidget {
         Icons.menu_book_rounded,
         Colors.teal,
       ),
-      (urdu ? 'رپورٹس' : 'Reports', Icons.bar_chart_rounded, Colors.indigo),
+      (
+        urdu ? 'رپورٹس' : 'Reports',
+        Icons.bar_chart_rounded,
+        Colors.indigo,
+      ),
       (
         urdu ? 'بیک اپ اور ریسٹور' : 'Backup & Restore',
         Icons.backup_rounded,
         Colors.brown,
       ),
-      (urdu ? 'سیٹنگز' : 'Settings', Icons.settings_rounded, Colors.blueGrey),
+      (
+        urdu ? 'سیٹنگز' : 'Settings',
+        Icons.settings_rounded,
+        Colors.blueGrey,
+      ),
     ];
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(urdu ? 'سبزی کھاتہ' : 'Sabzi Khata'),
-        actions: [
-          PopupMenuButton<bool>(
-            icon: const Icon(Icons.language),
-            onSelected: onLanguageChanged,
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: true, child: Text('اردو')),
-              PopupMenuItem(value: false, child: Text('English')),
-            ],
-          ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              urdu ? 'السلام علیکم!' : 'Welcome!',
-              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              urdu ? 'آپ کے کاروبار کا آج کا حساب' : 'Your business overview',
-              style: const TextStyle(color: Colors.grey),
-            ),
-            const SizedBox(height: 20),
-
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(22),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF16834A), Color(0xFF25A866)],
+    return Directionality(
+      textDirection: urdu ? TextDirection.rtl : TextDirection.ltr,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(urdu ? 'سبزی کھاتہ' : 'Sabzi Khata'),
+          actions: [
+            PopupMenuButton<bool>(
+              icon: const Icon(Icons.language),
+              onSelected: changeLanguage,
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: true,
+                  child: Text('اردو'),
                 ),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    urdu ? 'کل بقایا رقم' : 'Total Outstanding',
-                    style: const TextStyle(color: Colors.white70, fontSize: 16),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Rs. 0.00',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 32,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    urdu
-                        ? 'تمام گاہکوں کا بقایا کھاتہ'
-                        : 'All customer balances',
-                    style: const TextStyle(color: Colors.white70),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 25),
-
-            Text(
-              urdu ? 'مین مینیو' : 'Main Menu',
-              style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
-            ),
-
-            const SizedBox(height: 15),
-
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: menuItems.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: 1.3,
-              ),
-              itemBuilder: (context, index) {
-                final item = menuItems[index];
-
-                return Card(
-                  color: Colors.white,
-                  elevation: 1,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () {
-  if (index == 0) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => CustomersScreen(isUrdu: urdu),
-      ),
-    );
-  } else if (index == 1) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ProductsScreen(isUrdu: urdu),
-      ),
-    );
-  } else {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          urdu
-              ? 'یہ ماڈیول اگلے مرحلے میں بنائیں گے'
-              : 'This module will be developed next',
-        ),
-      ),
-    );
-  }
-},
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(item.$2, size: 35, color: item.$3),
-                        const SizedBox(height: 10),
-                        Text(
-                          item.$1,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
+                PopupMenuItem(
+                  value: false,
+                  child: Text('English'),
+                ),
+              ],
             ),
           ],
+        ),
+
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                urdu ? 'السلام علیکم!' : 'Welcome!',
+                style: const TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+
+              const SizedBox(height: 5),
+
+              Text(
+                urdu
+                    ? 'آپ کے کاروبار کا آج کا حساب'
+                    : 'Your business overview',
+                style: const TextStyle(color: Colors.grey),
+              ),
+
+              const SizedBox(height: 20),
+
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(22),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [
+                      Color(0xFF16834A),
+                      Color(0xFF25A866),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      urdu ? 'کل بقایا رقم' : 'Total Outstanding',
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 16,
+                      ),
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    const Text(
+                      'Rs. 0.00',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 32,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    Text(
+                      urdu
+                          ? 'تمام گاہکوں کا بقایا کھاتہ'
+                          : 'All customer balances',
+                      style: const TextStyle(color: Colors.white70),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 25),
+
+              Text(
+                urdu ? 'مین مینیو' : 'Main Menu',
+                style: const TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+
+              const SizedBox(height: 15),
+
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: menuItems.length,
+                gridDelegate:
+                    const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: 1.3,
+                ),
+                itemBuilder: (context, index) {
+                  final item = menuItems[index];
+
+                  return Card(
+                    color: Colors.white,
+                    elevation: 1,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () => openMenu(index),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            item.$2,
+                            size: 35,
+                            color: item.$3,
+                          ),
+
+                          const SizedBox(height: 10),
+
+                          Text(
+                            item.$1,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
