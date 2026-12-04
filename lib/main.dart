@@ -1,14 +1,15 @@
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import 'screens/reports/reports_screen.dart';
 import 'core/database/app_database.dart';
 import 'screens/payments/receive_payment_screen.dart';
 import 'screens/customers/customers_screen.dart';
 import 'screens/products/products_screen.dart';
 import 'screens/bills/new_bill_screen.dart';
 import 'screens/ledger/customer_ledger_screen.dart';
+import 'screens/settings/settings_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -50,10 +51,7 @@ class _SabziKhataAppState extends State<SabziKhataApp> {
       ),
       home: Directionality(
         textDirection: isUrdu ? TextDirection.rtl : TextDirection.ltr,
-        child: LoginScreen(
-          isUrdu: isUrdu,
-          onLanguageChanged: changeLanguage,
-        ),
+        child: LoginScreen(isUrdu: isUrdu, onLanguageChanged: changeLanguage),
       ),
     );
   }
@@ -118,9 +116,8 @@ class _LoginScreenState extends State<LoginScreen> {
   void showMessage(String message) {
     if (!mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> submitPin() async {
@@ -139,9 +136,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (isSetup && pin != confirmController.text.trim()) {
       showMessage(
-        widget.isUrdu
-            ? 'دونوں PIN ایک جیسے نہیں ہیں'
-            : 'PINs do not match',
+        widget.isUrdu ? 'دونوں PIN ایک جیسے نہیں ہیں' : 'PINs do not match',
       );
       return;
     }
@@ -170,9 +165,7 @@ class _LoginScreenState extends State<LoginScreen> {
       openDashboard();
     } catch (e) {
       showMessage(
-        widget.isUrdu
-            ? 'PIN محفوظ کرنے میں مسئلہ ہوا'
-            : 'PIN operation failed',
+        widget.isUrdu ? 'PIN محفوظ کرنے میں مسئلہ ہوا' : 'PIN operation failed',
       );
     } finally {
       if (mounted) {
@@ -207,9 +200,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final urdu = widget.isUrdu;
 
     if (isLoading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     return Scaffold(
@@ -225,14 +216,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     alignment: Alignment.centerLeft,
                     child: SegmentedButton<bool>(
                       segments: const [
-                        ButtonSegment(
-                          value: true,
-                          label: Text('اردو'),
-                        ),
-                        ButtonSegment(
-                          value: false,
-                          label: Text('English'),
-                        ),
+                        ButtonSegment(value: true, label: Text('اردو')),
+                        ButtonSegment(value: false, label: Text('English')),
                       ],
                       selected: {urdu},
                       onSelectionChanged: (value) {
@@ -276,10 +261,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     urdu
                         ? 'آپ کے کاروبار کا مکمل حساب'
                         : 'Manage your business accounts easily',
-                    style: const TextStyle(
-                      color: Colors.grey,
-                      fontSize: 15,
-                    ),
+                    style: const TextStyle(color: Colors.grey, fontSize: 15),
                   ),
                   const SizedBox(height: 40),
                   Card(
@@ -315,11 +297,11 @@ class _LoginScreenState extends State<LoginScreen> {
                           Text(
                             isSetup
                                 ? (urdu
-                                    ? 'پہلی مرتبہ اپنا 6 ہندسوں کا خفیہ کوڈ بنائیں'
-                                    : 'Create your 6-digit secret code')
+                                      ? 'پہلی مرتبہ اپنا 6 ہندسوں کا خفیہ کوڈ بنائیں'
+                                      : 'Create your 6-digit secret code')
                                 : (urdu
-                                    ? 'اپنا خفیہ کوڈ درج کریں'
-                                    : 'Enter your secret PIN'),
+                                      ? 'اپنا خفیہ کوڈ درج کریں'
+                                      : 'Enter your secret PIN'),
                             textAlign: TextAlign.center,
                             style: const TextStyle(color: Colors.grey),
                           ),
@@ -393,10 +375,12 @@ class _LoginScreenState extends State<LoginScreen> {
                               icon: const Icon(Icons.arrow_forward),
                               label: Text(
                                 isSubmitting
-                                    ? (urdu ? 'انتظار کریں...' : 'Please wait...')
+                                    ? (urdu
+                                          ? 'انتظار کریں...'
+                                          : 'Please wait...')
                                     : isSetup
-                                        ? (urdu ? 'PIN محفوظ کریں' : 'Save PIN')
-                                        : (urdu ? 'لاگ اِن کریں' : 'Login'),
+                                    ? (urdu ? 'PIN محفوظ کریں' : 'Save PIN')
+                                    : (urdu ? 'لاگ اِن کریں' : 'Login'),
                                 style: const TextStyle(fontSize: 17),
                               ),
                             ),
@@ -464,14 +448,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
 
     try {
-      final balances =
-          await AppDatabase.instance.getCustomerBalances();
+      final balances = await AppDatabase.instance.getCustomerBalances();
 
       double total = 0;
 
       for (final customer in balances) {
-        total +=
-            (customer['outstandingBalance'] as num).toDouble();
+        total += (customer['outstandingBalance'] as num).toDouble();
       }
 
       if (!mounted) return;
@@ -506,37 +488,44 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (index == 0) {
       await Navigator.push(
         context,
-        MaterialPageRoute(
-          builder: (_) => CustomersScreen(isUrdu: urdu),
-        ),
+        MaterialPageRoute(builder: (_) => CustomersScreen(isUrdu: urdu)),
       );
     } else if (index == 1) {
       await Navigator.push(
         context,
-        MaterialPageRoute(
-          builder: (_) => ProductsScreen(isUrdu: urdu),
-        ),
+        MaterialPageRoute(builder: (_) => ProductsScreen(isUrdu: urdu)),
       );
     } else if (index == 2) {
       await Navigator.push(
         context,
-        MaterialPageRoute(
-          builder: (_) => NewBillScreen(isUrdu: urdu),
-        ),
+        MaterialPageRoute(builder: (_) => NewBillScreen(isUrdu: urdu)),
       );
     } else if (index == 3) {
       await Navigator.push(
         context,
-        MaterialPageRoute(
-          builder: (_) => ReceivePaymentScreen(isUrdu: urdu),
-        ),
+        MaterialPageRoute(builder: (_) => ReceivePaymentScreen(isUrdu: urdu)),
       );
     } else if (index == 4) {
       await Navigator.push(
         context,
+        MaterialPageRoute(builder: (_) => CustomerLedgerScreen(isUrdu: urdu)),
+      );
+    } else if (index == 5) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => ReportsScreen(isUrdu: urdu)),
+      );
+    } else if (index == 6) {
+      await Navigator.push(
+        context,
         MaterialPageRoute(
-          builder: (_) => CustomerLedgerScreen(isUrdu: urdu),
+          builder: (_) => SettingsScreen(isUrdu: urdu, backupOnly: true),
         ),
+      );
+    } else if (index == 7) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => SettingsScreen(isUrdu: urdu)),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -560,21 +549,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final menuItems = [
-      (
-        urdu ? 'گاہک' : 'Customers',
-        Icons.people_alt_rounded,
-        Colors.blue,
-      ),
+      (urdu ? 'گاہک' : 'Customers', Icons.people_alt_rounded, Colors.blue),
       (
         urdu ? 'سبزی اور ریٹ' : 'Products & Rates',
         Icons.inventory_2_rounded,
         Colors.orange,
       ),
-      (
-        urdu ? 'نیا بل' : 'New Bill',
-        Icons.receipt_long_rounded,
-        Colors.green,
-      ),
+      (urdu ? 'نیا بل' : 'New Bill', Icons.receipt_long_rounded, Colors.green),
       (
         urdu ? 'ادائیگی وصول' : 'Receive Payment',
         Icons.payments_rounded,
@@ -585,21 +566,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
         Icons.menu_book_rounded,
         Colors.teal,
       ),
-      (
-        urdu ? 'رپورٹس' : 'Reports',
-        Icons.bar_chart_rounded,
-        Colors.indigo,
-      ),
+      (urdu ? 'رپورٹس' : 'Reports', Icons.bar_chart_rounded, Colors.indigo),
       (
         urdu ? 'بیک اپ اور ریسٹور' : 'Backup & Restore',
         Icons.backup_rounded,
         Colors.brown,
       ),
-      (
-        urdu ? 'سیٹنگز' : 'Settings',
-        Icons.settings_rounded,
-        Colors.blueGrey,
-      ),
+      (urdu ? 'سیٹنگز' : 'Settings', Icons.settings_rounded, Colors.blueGrey),
     ];
 
     return Directionality(
@@ -612,14 +585,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               icon: const Icon(Icons.language),
               onSelected: changeLanguage,
               itemBuilder: (_) => const [
-                PopupMenuItem(
-                  value: true,
-                  child: Text('اردو'),
-                ),
-                PopupMenuItem(
-                  value: false,
-                  child: Text('English'),
-                ),
+                PopupMenuItem(value: true, child: Text('اردو')),
+                PopupMenuItem(value: false, child: Text('English')),
               ],
             ),
           ],
@@ -638,9 +605,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               const SizedBox(height: 5),
               Text(
-                urdu
-                    ? 'آپ کے کاروبار کا آج کا حساب'
-                    : 'Your business overview',
+                urdu ? 'آپ کے کاروبار کا آج کا حساب' : 'Your business overview',
                 style: const TextStyle(color: Colors.grey),
               ),
               const SizedBox(height: 20),
@@ -651,10 +616,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 padding: const EdgeInsets.all(22),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [
-                      Color(0xFF16834A),
-                      Color(0xFF25A866),
-                    ],
+                    colors: [Color(0xFF16834A), Color(0xFF25A866)],
                   ),
                   borderRadius: BorderRadius.circular(20),
                 ),
@@ -745,8 +707,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: menuItems.length,
-                gridDelegate:
-                    const SliverGridDelegateWithFixedCrossAxisCount(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 12,
@@ -767,11 +728,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(
-                            item.$2,
-                            size: 35,
-                            color: item.$3,
-                          ),
+                          Icon(item.$2, size: 35, color: item.$3),
                           const SizedBox(height: 10),
                           Text(
                             item.$1,
